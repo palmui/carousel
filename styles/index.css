@@ -1,0 +1,383 @@
+@import '@shelamkoff/carousel/styles.css';
+
+.palm-ui-carousel {
+  --carousel-radius: var(--palm-radius-control);
+  --carousel-focus-color: var(--palm-color-focus);
+  --carousel-arrow-size: 2.5rem;
+  --carousel-arrow-icon-size: 1.125rem;
+  --carousel-arrow-offset: var(--palm-space-3);
+  --carousel-arrow-bg: var(--palm-color-bg-surface-raised);
+  --carousel-arrow-bg-hover: var(--palm-color-bg-surface-inset);
+  --carousel-arrow-color: var(--palm-color-text-primary);
+  --carousel-arrow-color-hover: var(--palm-color-text-primary);
+  --carousel-arrow-shadow: none;
+  --carousel-arrow-shadow-hover: none;
+  --carousel-arrow-border: 1px solid var(--palm-color-border-subtle);
+  --carousel-control-duration: var(--palm-motion-duration-fast);
+  --carousel-control-timing: var(--palm-motion-easing-standard);
+  --carousel-controls-padding: var(--palm-space-2) 0;
+  --carousel-controls-gap: var(--palm-space-2);
+  --carousel-controls-bg: transparent;
+  --carousel-controls-color: var(--palm-color-text-primary);
+  --carousel-play-size: clamp(2rem, 9cqi, 2.5rem);
+  --carousel-play-icon-size: var(--carousel-arrow-icon-size);
+  --carousel-play-bg: transparent;
+  --carousel-play-bg-hover: var(--palm-color-bg-surface-hover);
+  --carousel-play-color: var(--carousel-arrow-color);
+  --carousel-play-border: none;
+  --carousel-dots-gap: 0;
+  --carousel-dots-padding: var(--palm-space-2) 0;
+  --carousel-dot-scale-active: 1;
+  --carousel-progress-color: var(--palm-color-text-primary);
+  --carousel-progress-track: var(--palm-color-border-control);
+  --carousel-progress-width: clamp(2.5rem, 8cqi, 6rem);
+  --carousel-progress-height: .25rem;
+  --carousel-counter-color: var(--palm-color-text-muted);
+  --carousel-counter-size: var(--palm-font-size-sm);
+  --carousel-thumb-gap: var(--palm-space-2);
+  --carousel-thumb-padding: var(--palm-space-2) var(--palm-space-1);
+  --carousel-thumb-radius: var(--palm-radius-control);
+  --carousel-thumb-width: clamp(2.75rem, 12cqi, 4.5rem);
+  --carousel-thumb-height: clamp(1.75rem, 7.5cqi, 3rem);
+  --carousel-thumb-border-color-active: var(--palm-color-text-primary);
+  --carousel-transition-color: var(--palm-color-bg-surface-raised);
+  --carousel-expand-height: clamp(13.5rem, 56cqi, 25rem);
+  --carousel-expand-radius: var(--palm-radius-control);
+  --carousel-expand-inset: var(--palm-space-3);
+  --carousel-expand-caption-bottom: var(--palm-space-3);
+  --carousel-expand-caption-lift: var(--palm-space-3);
+  --carousel-expand-card-bg: var(--palm-color-bg-surface-raised);
+  --carousel-expand-card-color: var(--palm-color-text-primary);
+  --carousel-expand-scrim: linear-gradient(transparent 28%, color-mix(in srgb, var(--palm-color-bg-canvas) 88%, transparent));
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.palm-ui-carousel :is(.carousel--thumbs-left, .carousel--thumbs-right) {
+  align-items: flex-start;
+  column-gap: var(--palm-space-2);
+}
+
+.palm-ui-carousel .carousel:has(> .carousel__dots) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) max-content minmax(0, 1fr);
+  align-items: center;
+}
+
+.palm-ui-carousel .carousel:has(> .carousel__dots) > :is(.carousel__viewport, .palm-ui-carousel__stage) {
+  grid-column: 1 / -1;
+  contain: inline-size;
+  min-inline-size: 0;
+}
+
+.palm-ui-carousel .carousel__dots { grid-area: 2 / 2; }
+.palm-ui-carousel .carousel__dots + .carousel__controls {
+  grid-area: 2 / 3;
+  margin-inline-start: var(--palm-space-2);
+}
+.palm-ui-carousel :is(.carousel__thumbnails--left, .carousel__thumbnails--right) { padding: var(--palm-space-1); }
+
+.palm-ui-carousel__stage {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.palm-ui-carousel :is(.carousel--thumbs-left, .carousel--thumbs-right) > .palm-ui-carousel__stage {
+  flex: 1;
+}
+
+.palm-ui-carousel .carousel--vertical > .palm-ui-carousel__stage > .carousel__viewport {
+  height: var(--carousel-vertical-height, 400px);
+}
+
+.palm-ui-carousel .carousel--vertical > .palm-ui-carousel__stage > .carousel__viewport > .carousel__track {
+  flex-direction: column;
+}
+
+.palm-ui-carousel .carousel--expand > .palm-ui-carousel__stage > .carousel__viewport > .carousel__track {
+  display: block;
+  position: relative;
+}
+
+.palm-ui-carousel .carousel--vertical .palm-ui-carousel__arrows .carousel__arrow-icon {
+  transform: rotate(90deg);
+}
+
+.palm-ui-carousel__arrows {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: var(--palm-space-2);
+  pointer-events: none;
+  transition: opacity var(--carousel-control-duration) var(--carousel-control-timing);
+}
+
+.palm-ui-carousel__arrows .carousel__arrow { pointer-events: auto; }
+
+.palm-ui-carousel[data-arrow-position^='top-'] .palm-ui-carousel__arrows {
+  inset: auto;
+  inset-block-start: var(--carousel-arrow-offset);
+  inset-inline-start: var(--carousel-arrow-offset);
+}
+
+.palm-ui-carousel[data-arrow-position='top-right'] .palm-ui-carousel__arrows {
+  inset-inline: auto var(--carousel-arrow-offset);
+}
+
+.palm-ui-carousel[data-arrow-position='top-left'] .palm-ui-carousel__badge--tag {
+  inset-block-start: calc(var(--carousel-arrow-offset) + var(--carousel-arrow-size) + var(--palm-space-2));
+}
+
+.palm-ui-carousel[data-arrow-position='top-right'] .palm-ui-carousel__badge--badge {
+  inset-block: auto var(--palm-space-3);
+}
+
+.palm-ui-carousel[data-arrow-position='outside'] .palm-ui-carousel__stage {
+  --carousel-arrow-size: clamp(1.75rem, 9cqi, 2.5rem);
+  --carousel-arrow-offset: var(--palm-space-1);
+  padding-inline: calc(var(--carousel-arrow-size) + var(--palm-space-3));
+}
+
+.palm-ui-carousel[data-arrow-position^='bottom-'] .palm-ui-carousel__arrows {
+  position: static;
+  margin-block-start: var(--palm-space-2);
+}
+
+.palm-ui-carousel:is([data-arrow-position^='top-'], [data-arrow-position^='bottom-']) .palm-ui-carousel__arrows .carousel__arrow {
+  position: static;
+  transform: none;
+}
+
+.palm-ui-carousel[data-arrow-position^='bottom-'] .carousel:has(> .palm-ui-carousel__stage):not(:has(> .carousel__thumbnails)) {
+  --carousel-arrow-size: clamp(1.75rem, 9cqi, 2.5rem);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) max-content minmax(max-content, 1fr);
+  align-items: center;
+  row-gap: var(--palm-space-1);
+
+  /* Let the arrows and the library's controls share the same grid row. */
+  > .palm-ui-carousel__stage { display: contents; }
+
+  > .palm-ui-carousel__stage > .carousel__viewport {
+    grid-area: 1 / 1 / 2 / -1;
+    min-inline-size: 0;
+  }
+
+  > .palm-ui-carousel__stage > .palm-ui-carousel__arrows { margin-block-start: 0; }
+  > .carousel__dots { max-inline-size: 100%; }
+  > .carousel__controls:not(.carousel__dots + .carousel__controls) { grid-area: 2 / 2 / 3 / 4; }
+}
+
+.palm-ui-carousel[data-arrow-position='bottom-left'] .palm-ui-carousel__arrows {
+  grid-area: 2 / 1;
+  justify-self: start;
+  margin-inline-end: var(--palm-space-2);
+}
+
+.palm-ui-carousel[data-arrow-position='bottom-right'] .palm-ui-carousel__arrows {
+  grid-area: 2 / 4;
+  justify-content: flex-end;
+  justify-self: end;
+  margin-inline-start: var(--palm-space-2);
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .palm-ui-carousel[data-arrows='auto']:not([data-arrow-position^='bottom-']) .carousel:not(:focus-visible) .palm-ui-carousel__stage:not(:hover, :has(:focus-visible)) > .palm-ui-carousel__arrows,
+  .palm-ui-carousel[data-arrows='auto'][data-arrow-position^='bottom-'] .carousel:not(:hover, :focus-visible, :has(:focus-visible)) .palm-ui-carousel__arrows {
+    opacity: 0;
+
+    .carousel__arrow { pointer-events: none; }
+  }
+}
+
+.palm-ui-carousel__media {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border-radius: var(--carousel-radius);
+  background: var(--palm-color-bg-surface-raised);
+}
+
+.palm-ui-carousel__media > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.palm-ui-carousel .carousel--vertical .palm-ui-carousel__media {
+  block-size: 100%;
+  aspect-ratio: auto;
+}
+
+.palm-ui-carousel .carousel__parallax { border-radius: var(--carousel-radius); }
+.palm-ui-carousel .carousel__parallax__layer > .palm-ui-carousel__media {
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.palm-ui-carousel .carousel__parallax__layer .palm-ui-carousel__media > img { scale: 1.28; }
+
+.palm-ui-carousel__badge {
+  position: absolute;
+  inset-block-start: var(--palm-space-3);
+  max-inline-size: calc(50% - var(--palm-space-4));
+  overflow: hidden;
+  padding: var(--palm-space-1) var(--palm-space-3);
+  border-radius: 999px;
+  background: var(--palm-color-bg-surface-raised);
+  color: var(--palm-color-text-primary);
+  font-size: var(--palm-font-size-xs);
+  line-height: var(--palm-font-leading-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palm-ui-carousel__badge--tag { inset-inline-start: var(--palm-space-3); }
+.palm-ui-carousel[data-arrow-position='outside'] .palm-ui-carousel__badge--tag:only-of-type {
+  max-inline-size: calc(100% - 2 * var(--palm-space-3));
+}
+
+.palm-ui-carousel__badge--badge {
+  inset-inline-end: var(--palm-space-3);
+  font-weight: var(--palm-font-weight-semibold);
+}
+
+.palm-ui-carousel .carousel__dots { flex-wrap: wrap; }
+
+.palm-ui-carousel .carousel__dot {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  background: transparent;
+}
+
+.palm-ui-carousel .carousel__dot::after {
+  inline-size: .375rem;
+  block-size: .375rem;
+  border-radius: 999px;
+  background: var(--palm-color-text-muted);
+  content: '';
+  transition: inline-size var(--carousel-control-duration) var(--carousel-control-timing), background var(--carousel-control-duration) var(--carousel-control-timing);
+}
+
+.palm-ui-carousel .carousel__dot:is(:hover, :focus-visible)::after { background: var(--palm-color-text-primary); }
+.palm-ui-carousel .carousel__dot[aria-current='page']::after {
+  inline-size: 1.125rem;
+  background: var(--palm-color-text-primary);
+}
+
+.palm-ui-carousel[data-indicator='bars'] .carousel__dot { inline-size: 1.75rem; }
+.palm-ui-carousel[data-indicator='bars'] .carousel__dot::after {
+  inline-size: 1.375rem;
+  block-size: .25rem;
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dots {
+  flex-wrap: nowrap;
+  inline-size: min(40cqi, 12rem);
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot::after {
+  inline-size: 100%;
+  block-size: .25rem;
+  border-radius: 0;
+  background: var(--carousel-progress-track);
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot:first-child::after {
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot:last-child::after {
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot:is(:hover, :focus-visible)::after {
+  background: var(--palm-color-text-muted);
+}
+
+.palm-ui-carousel[data-indicator='progress'] .carousel__dot:is([aria-current='page'], :has(~ [aria-current='page']))::after {
+  background: var(--carousel-progress-color);
+}
+
+.palm-ui-carousel__caption { padding-block-start: var(--palm-space-2); }
+.palm-ui-carousel__caption--visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.palm-ui-carousel .carousel--expand .carousel__expand-title {
+  font-size: calc(var(--palm-font-size-sm) + var(--carousel-expand-focus, 0) * .625rem);
+  font-weight: var(--palm-font-weight-semibold);
+}
+
+.palm-ui-carousel .carousel--expand .carousel__expand-meta {
+  margin-block-start: var(--palm-space-1);
+  font-size: var(--palm-font-size-xs);
+  opacity: clamp(0, calc((var(--carousel-expand-focus, 0) - .35) * 1.54), 1);
+}
+
+.palm-ui-carousel .carousel--expand .palm-ui-carousel__badge {
+  opacity: var(--carousel-expand-focus, 0);
+}
+
+.palm-ui-carousel .carousel--expand :is(.carousel__expand-title, .carousel__expand-meta) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container (inline-size < 28rem) {
+  .palm-ui-carousel .carousel--expand:not(.carousel--vertical) .carousel__expand-caption {
+    opacity: var(--carousel-expand-focus, 0);
+  }
+
+  .palm-ui-carousel[data-arrow-position='inside'] .carousel--expand {
+    --carousel-arrow-size: 1.75rem;
+    --carousel-arrow-offset: var(--palm-space-2);
+  }
+
+  .palm-ui-carousel[data-arrow-position='inside'] .carousel--expand.carousel--vertical .carousel__expand-caption {
+    padding-inline-end: var(--carousel-arrow-size);
+  }
+}
+
+.palm-ui-carousel__title {
+  margin: 0;
+  color: var(--palm-color-text-primary);
+  font-size: var(--palm-font-size-base);
+  font-weight: var(--palm-font-weight-semibold);
+}
+
+.palm-ui-carousel__description {
+  margin: var(--palm-space-1) 0 0;
+  color: var(--palm-color-text-muted);
+  font-size: var(--palm-font-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palm-ui-carousel .carousel__dot::after,
+  .palm-ui-carousel__arrows { transition: none; }
+}
+
+@media (hover: none) {
+  .palm-ui-carousel { --carousel-play-bg-hover: transparent; }
+}

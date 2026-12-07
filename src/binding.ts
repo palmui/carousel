@@ -1,0 +1,125 @@
+import { Carousel as Engine, createArrows, createAutoplay, createAutoScroll, createControls, createDots, createKeyboard, createParallax, createSwipe, createThumbnails } from '@shelamkoff/carousel'
+import type { CarouselPlugin, SlideData } from '@shelamkoff/carousel'
+import { carouselOptions } from './model.js'
+import { createCarouselSlide } from './slide.js'
+import { withCarouselArrowLayout } from './arrows.js'
+import type { CarouselProps } from './types.js'
+
+export interface CarouselBinding {
+  readonly selectedId: string | undefined
+  update(props: CarouselProps): void
+  next(): void
+  previous(): void
+  select(id: string): void
+  destroy(): void
+}
+
+export function mountCarousel(host: HTMLElement, initial: CarouselProps): CarouselBinding {
+  const doc = host.ownerDocument
+  const root = doc.createElement('div')
+  root.className = 'palm-ui-carousel'
+  const viewport = doc.createElement('div')
+  const caption = doc.createElement('div')
+  caption.setAttribute('aria-atomic', 'true')
+  root.append(viewport, caption)
+  host.append(root)
+  let props = initial
+  let engine: Engine | undefined
+  let selectedId: string | undefined
+  let disposed = false
+  let playing = false
+
+  const clear = () => { engine?.destroy(); engine = undefined; viewport.replaceChildren(); playing = false }
+  function renderCaption() {
+    const item = props.items.find(i => i.id === selectedId)
+    caption.replaceChildren()
+    caption.hidden = !item?.title && !item?.description
+    caption.className = 'palm-ui-carousel__caption' + (props.layout === 'expand' ? ' palm-ui-carousel__caption--visually-hidden' : '')
+    caption.setAttribute('aria-live', playing ? 'off' : 'polite')
+    for (const [part, value] of [['title', item?.title], ['description', item?.description]] as const) {
+      if (!value) continue
+      const line = doc.createElement('p'); line.className = 'palm-ui-carousel__' + part; line.textContent = value; caption.append(line)
+    }
+  }
+
+  function build() {
+    clear()
+    const o = carouselOptions(props)
+    root.dataset.indicator = o.indicator
+    root.dataset.arrows = props.arrows ?? 'auto'
+    root.dataset.arrowPosition = props.arrowPosition ?? 'inside'
+    root.hidden = !props.items.length
+    if (!props.items.length) { selectedId = undefined; renderCaption(); return }
+    const startIndex = Math.max(0, props.items.findIndex(i => i.id === selectedId))
+    const slides: SlideData[] = props.items.map((item, index) => ({
+      id: item.id, content: () => createCarouselSlide(doc, item, index === startIndex, o.expanding),
+      ...(o.navigation === 'thumbnails' ? { thumb: item.thumbnail ?? item.src } : {}),
+    }))
+    const reduced = Boolean(doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const plugins: CarouselPlugin[] = [createKeyboard(), createSwipe({ mouse: props.mouseDrag ?? true })]
+    const many = slides.length > 1
+    if (many && o.showArrows) plugins.push(withCarouselArrowLayout(createArrows()))
+    if (many && o.navigation === 'dots') plugins.push(createDots())
+    if (many && o.navigation === 'thumbnails') plugins.push(createThumbnails({ position: o.thumbnailPosition }))
+    if (props.parallax && !reduced) plugins.push(createParallax({ factor: 0.08 }))
+    const pause = { pauseOnHover: props.pauseOnHover ?? true, pauseOnFocus: props.pauseOnFocus ?? true, pauseOnInteraction: props.pauseOnInteraction ?? false }
+    const continuous = props.autoplay && many && props.autoplayMode === 'continuous' ? createAutoScroll({ ...o.continuous, ...pause }) : undefined
+    const player = props.autoplay && many && !continuous ? createAutoplay({ interval: o.interval, ...pause }) : undefined
+    if (continuous) plugins.push(continuous)
+    if (player) plugins.push(player)
+    if (!continuous) plugins.push(createControls(o.controls))
+    const instance = new Engine(viewport, slides, { ...o.engine, startIndex, plugins })
+    engine = instance
+    if (player && reduced) player.stop()
+    let playButton: HTMLButtonElement | undefined
+    let counter: HTMLSpanElement | undefined
+    function syncControls() {
+      if (playButton && continuous) {
+        const state = continuous.getState()
+        playButton.disabled = state.reducedMotion
+        playButton.textContent = state.active ? 'Ⅱ' : '▶'
+        playButton.setAttribute('aria-label', state.active ? props.labels?.pause ?? 'Pause continuous scrolling' : props.labels?.play ?? 'Play continuous scrolling')
+      }
+      if (counter) {
+        counter.textContent = (instance.getRealIndex()+1) + ' / ' + slides.length
+        counter.setAttribute('aria-label', (props.labels?.counter ?? 'Slide') + ' ' + counter.textContent)
+      }
+    }
+    function syncSelection() { selectedId = props.items[instance.getRealIndex()]?.id; renderCaption(); syncControls() }
+    playing = continuous?.getState().active ?? player?.isActive() ?? false
+    if (continuous) {
+      const group = doc.createElement('div'); group.className = 'carousel__controls'; group.setAttribute('role','group'); group.setAttribute('aria-label', props.labels?.controls ?? 'Carousel controls')
+      playButton = doc.createElement('button'); playButton.type = 'button'; playButton.className = 'carousel__play-pause'; playButton.addEventListener('click', () => continuous.toggle()); group.append(playButton)
+      if (o.controls.counter) { counter = doc.createElement('span'); counter.className = 'carousel__counter'; group.append(counter) }
+      viewport.querySelector(':scope > .carousel')?.append(group)
+    }
+    instance.on('slide:change', syncSelection); instance.on('resize', syncSelection)
+    instance.on('autoplay:state', state => { playing = state.active; renderCaption() })
+    instance.on('autoscroll:state', state => { playing = state.active; renderCaption(); syncControls() })
+    syncSelection()
+  }
+
+  function validate(next: CarouselProps) {
+    const ids = new Set<string>()
+    for (const item of next.items) { if (ids.has(item.id)) throw new Error('Duplicate carousel item ID: ' + item.id); ids.add(item.id) }
+  }
+  try { validate(props); build() } catch (error) { clear(); root.remove(); throw error }
+  return {
+    get selectedId() { return selectedId },
+    update(next) {
+      if (disposed) return
+      validate(next)
+      const focused = root.contains(doc.activeElement)
+      props = next
+      build()
+      if (focused && !root.hidden) {
+        const focusable = root.querySelector<HTMLElement>('button:not(:disabled), [tabindex="0"]')
+        focusable?.focus({ preventScroll: true })
+      }
+    },
+    next() { engine?.next() },
+    previous() { engine?.prev() },
+    select(id) { const i = props.items.findIndex(item => item.id === id); if (i >= 0) engine?.goTo(i) },
+    destroy() { if (disposed) return; disposed = true; clear(); root.remove() },
+  }
+}
