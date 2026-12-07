@@ -14,44 +14,44 @@ export interface CarouselItem {
   id: string
   src: string
   alt: string
-  title?: string
-  description?: string
-  tag?: string
-  badge?: string
-  thumbnail?: string
+  title?: string | undefined
+  description?: string | undefined
+  tag?: string | undefined
+  badge?: string | undefined
+  thumbnail?: string | undefined
 }
 
 export interface CarouselProps {
   items: readonly CarouselItem[]
-  label?: string
-  arrows?: 'auto' | 'always' | 'never'
-  arrowPosition?: CarouselArrowPosition
-  indicator?: CarouselIndicator | boolean
-  thumbnailPosition?: 'bottom' | 'left' | 'right'
-  progress?: 'none' | 'bar' | 'circle'
-  counter?: boolean
-  orientation?: 'horizontal' | 'vertical'
-  layout?: 'standard' | 'expand'
-  expandVisible?: number
-  expandRatio?: number
-  expandPeek?: number
-  viewportHeight?: number
-  slidesPerView?: number
-  slidesPerScroll?: number | 'auto'
-  gap?: number
-  peek?: boolean
-  transition?: CarouselTransition
-  transitionDuration?: number
-  parallax?: boolean
-  mouseDrag?: boolean
-  loop?: boolean
-  autoplay?: boolean
-  autoplayMode?: CarouselAutoplayMode
-  interval?: number
-  scrollSpeed?: number
-  scrollDirection?: 'forward' | 'backward'
-  pauseOnHover?: boolean
-  pauseOnFocus?: boolean
-  pauseOnInteraction?: boolean
-  labels?: ControlsOptions['labels']
+  label?: string | undefined
+  arrows?: 'auto' | 'always' | 'never' | undefined
+  arrowPosition?: CarouselArrowPosition | undefined
+  indicator?: CarouselIndicator | boolean | undefined
+  thumbnailPosition?: 'bottom' | 'left' | 'right' | undefined
+  progress?: 'none' | 'bar' | 'circle' | undefined
+  counter?: boolean | undefined
+  orientation?: 'horizontal' | 'vertical' | undefined
+  layout?: 'standard' | 'expand' | undefined
+  expandVisible?: number | undefined
+  expandRatio?: number | undefined
+  expandPeek?: number | undefined
+  viewportHeight?: number | undefined
+  slidesPerView?: number | undefined
+  slidesPerScroll?: number | 'auto' | undefined
+  gap?: number | undefined
+  peek?: boolean | undefined
+  transition?: CarouselTransition | undefined
+  transitionDuration?: number | undefined
+  parallax?: boolean | undefined
+  mouseDrag?: boolean | undefined
+  loop?: boolean | undefined
+  autoplay?: boolean | undefined
+  autoplayMode?: CarouselAutoplayMode | undefined
+  interval?: number | undefined
+  scrollSpeed?: number | undefined
+  scrollDirection?: 'forward' | 'backward' | undefined
+  pauseOnHover?: boolean | undefined
+  pauseOnFocus?: boolean | undefined
+  pauseOnInteraction?: boolean | undefined
+  labels?: ControlsOptions['labels'] | undefined
 }
