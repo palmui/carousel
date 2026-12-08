@@ -29,6 +29,14 @@ export interface CarouselBinding {
   destroy(): void
 }
 
+function sameRecord<T extends object>(left:T,right:T):boolean {
+  const keys=Object.keys(left) as (keyof T)[]
+  return keys.length===Object.keys(right).length&&keys.every(key=>Object.hasOwn(right,key)&&Object.is(left[key],right[key]))
+}
+function snapshotProps(props:CarouselProps):CarouselProps {
+  return {...props,items:props.items.map(item=>({...item})),...(props.labels?{labels:{...props.labels}}:{})}
+}
+
 export function mountCarousel(host: HTMLElement, initial: CarouselProps): CarouselBinding {
   const doc = host.ownerDocument
   const root = doc.createElement('div')
@@ -38,15 +46,17 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
   caption.setAttribute('aria-atomic', 'true')
   root.append(viewport, caption)
   host.append(root)
-  let props = initial
+  let props = snapshotProps(initial)
   let engine: Engine | undefined
   let selectedId: string | undefined
   let disposed = false
   let playing = false
+  let updateContinuous:((options:ReturnType<typeof carouselOptions>['continuous'])=>void)|undefined
 
   const clear = () => {
     const previous = engine
     engine = undefined
+    updateContinuous = undefined
     try { previous?.destroy() }
     finally { viewport.replaceChildren(); playing = false }
   }
@@ -62,13 +72,16 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     }
   }
 
-  function build() {
-    clear()
-    const o = carouselOptions(props)
+  function renderRoot(o:ReturnType<typeof carouselOptions>) {
     root.dataset.indicator = o.indicator
     root.dataset.arrows = props.arrows ?? 'auto'
     root.dataset.arrowPosition = props.arrowPosition ?? 'inside'
     root.hidden = !props.items.length
+  }
+  function build() {
+    clear()
+    const o = carouselOptions(props)
+    renderRoot(o)
     if (!props.items.length) { selectedId = undefined; renderCaption(); return }
     const startIndex = Math.max(0, props.items.findIndex(i => i.id === selectedId))
     const slides: SlideData[] = props.items.map((item, index) => ({
@@ -85,7 +98,7 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     const pause = { pauseOnHover: props.pauseOnHover ?? true, pauseOnFocus: props.pauseOnFocus ?? true, pauseOnInteraction: props.pauseOnInteraction ?? false }
     const continuous = props.autoplay && many && props.autoplayMode === 'continuous' ? createAutoScroll({ ...o.continuous, ...pause }) : undefined
     const player = props.autoplay && many && !continuous ? createAutoplay({ interval: o.interval, ...pause }) : undefined
-    if (continuous) plugins.push(continuous)
+    if (continuous) { plugins.push(continuous); updateContinuous=options=>continuous.update(options) }
     if (player) plugins.push(player)
     if (!continuous) plugins.push(createControls(o.controls))
     const instance = new Engine(viewport, slides, { ...o.engine, startIndex, plugins })
@@ -134,8 +147,32 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     update(next) {
       if (disposed) return
       validate(next)
+      const previous=props,old=carouselOptions(previous),current=snapshotProps(next),o=carouselOptions(current)
+      const sameItems=previous.items.length===current.items.length&&previous.items.every((item,i)=>sameRecord(item,current.items[i]!))
+      const sameLabels=sameRecord(previous.labels??{},current.labels??{})
+      const samePlugins=old.expanding===o.expanding&&old.showArrows===o.showArrows&&old.navigation===o.navigation&&
+        old.thumbnailPosition===o.thumbnailPosition&&old.interval===o.interval&&
+        Boolean(previous.autoplay)===Boolean(current.autoplay)&&(previous.autoplayMode??'interval')===(current.autoplayMode??'interval')&&
+        (previous.mouseDrag??true)===(current.mouseDrag??true)&&Boolean(previous.parallax)===Boolean(current.parallax)&&
+        (previous.pauseOnHover??true)===(current.pauseOnHover??true)&&(previous.pauseOnFocus??true)===(current.pauseOnFocus??true)&&
+        Boolean(previous.pauseOnInteraction)===Boolean(current.pauseOnInteraction)
+      const sameControls=old.controls.progress===o.controls.progress&&old.controls.counter===o.controls.counter&&sameLabels
+      // The upstream update API retains the plugin lifetime. Keep constructor-only
+      // changes on the rebuild path; an omitted viewportHeight cannot clear a merge.
+      const sameEngine=sameRecord(old.engine,o.engine)
+      const canUpdateEngine=!updateContinuous&&old.engine.viewportHeight===o.engine.viewportHeight
+      if(engine&&sameItems&&samePlugins&&sameControls&&(sameEngine||canUpdateEngine)&&
+        typeof current.transition!=='object'&&typeof previous.transition!=='object'){
+        props=current
+        try{
+          if(!sameEngine)engine.update(o.engine)
+          if(!sameRecord(old.continuous,o.continuous))updateContinuous?.(o.continuous)
+          renderRoot(o)
+        }catch(error){props=previous;throw error}
+        return
+      }
       const focused = root.contains(doc.activeElement)
-      props = next
+      props = current
       build()
       if (focused && !root.hidden) {
         const focusable = root.querySelector<HTMLElement>('button:not(:disabled), [tabindex="0"]')
