@@ -60,15 +60,34 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     try { previous?.destroy() }
     finally { viewport.replaceChildren(); playing = false }
   }
+  const captionLines = new Map<'title'|'description', HTMLParagraphElement>()
   function renderCaption() {
     const item = props.items.find(i => i.id === selectedId)
-    caption.replaceChildren()
-    caption.hidden = !item?.title && !item?.description
-    caption.className = 'palm-ui-carousel__caption' + (props.layout === 'expand' ? ' palm-ui-carousel__caption--visually-hidden' : '')
-    caption.setAttribute('aria-live', playing ? 'off' : 'polite')
+    const hidden = !item?.title && !item?.description
+    if (caption.hidden !== hidden) caption.hidden = hidden
+    const className = 'palm-ui-carousel__caption' + (props.layout === 'expand' ? ' palm-ui-carousel__caption--visually-hidden' : '')
+    if (caption.className !== className) caption.className = className
+    const live = playing ? 'off' : 'polite'
+    if (caption.getAttribute('aria-live') !== live) caption.setAttribute('aria-live', live)
+    // Resize and playback events often leave the caption unchanged. Keep its
+    // nodes and avoid unnecessary live-region announcements.
+    let cursor = caption.firstElementChild
     for (const [part, value] of [['title', item?.title], ['description', item?.description]] as const) {
-      if (!value) continue
-      const line = doc.createElement('p'); line.className = 'palm-ui-carousel__' + part; line.textContent = value; caption.append(line)
+      let line = captionLines.get(part)
+      if (!value) {
+        if (line) {
+          if (cursor === line) cursor = line.nextElementSibling
+          line.remove(); captionLines.delete(part)
+        }
+        continue
+      }
+      if (!line) {
+        line = doc.createElement('p'); line.className = 'palm-ui-carousel__' + part
+        captionLines.set(part, line)
+      }
+      if (line.textContent !== value) line.textContent = value
+      if (cursor !== line) caption.insertBefore(line, cursor)
+      cursor = line.nextElementSibling
     }
   }
 
