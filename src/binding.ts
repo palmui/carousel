@@ -5,6 +5,21 @@ import { createCarouselSlide } from './slide.js'
 import { withCarouselArrowLayout } from './arrows.js'
 import type { CarouselProps } from './types.js'
 
+// Filled play/pause geometry from Tabler Icons v3.51.0 (MIT).
+function playbackGlyph(document: Document, kind: 'play' | 'pause'): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg'
+  const icon = document.createElementNS(ns, 'svg')
+  for (const [name,value] of Object.entries({width:'24',height:'24',viewBox:'0 0 24 24',fill:'currentColor',class:'carousel__play-pause-icon','aria-hidden':'true',focusable:'false'})) icon.setAttribute(name,value)
+  const paths = kind === 'pause'
+    ? ['M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z','M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z']
+    : ['M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z']
+  for (const d of paths) {
+    const path = document.createElementNS(ns,'path')
+    path.setAttribute('d',d); icon.append(path)
+  }
+  return icon
+}
+
 export interface CarouselBinding {
   readonly selectedId: string | undefined
   update(props: CarouselProps): void
@@ -29,7 +44,12 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
   let disposed = false
   let playing = false
 
-  const clear = () => { engine?.destroy(); engine = undefined; viewport.replaceChildren(); playing = false }
+  const clear = () => {
+    const previous = engine
+    engine = undefined
+    try { previous?.destroy() }
+    finally { viewport.replaceChildren(); playing = false }
+  }
   function renderCaption() {
     const item = props.items.find(i => i.id === selectedId)
     caption.replaceChildren()
@@ -74,10 +94,15 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     let playButton: HTMLButtonElement | undefined
     let counter: HTMLSpanElement | undefined
     function syncControls() {
+      if (disposed || engine !== instance) return
       if (playButton && continuous) {
         const state = continuous.getState()
         playButton.disabled = state.reducedMotion
-        playButton.textContent = state.active ? 'Ⅱ' : '▶'
+        const glyph = state.active ? 'pause' : 'play'
+        if (playButton.dataset.glyph !== glyph) {
+          playButton.replaceChildren(playbackGlyph(doc, glyph))
+          playButton.dataset.glyph = glyph
+        }
         playButton.setAttribute('aria-label', state.active ? props.labels?.pause ?? 'Pause continuous scrolling' : props.labels?.play ?? 'Play continuous scrolling')
       }
       if (counter) {
@@ -85,7 +110,7 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
         counter.setAttribute('aria-label', (props.labels?.counter ?? 'Slide') + ' ' + counter.textContent)
       }
     }
-    function syncSelection() { selectedId = props.items[instance.getRealIndex()]?.id; renderCaption(); syncControls() }
+    function syncSelection() { if (disposed || engine !== instance) return; selectedId = props.items[instance.getRealIndex()]?.id; renderCaption(); syncControls() }
     playing = continuous?.getState().active ?? player?.isActive() ?? false
     if (continuous) {
       const group = doc.createElement('div'); group.className = 'carousel__controls'; group.setAttribute('role','group'); group.setAttribute('aria-label', props.labels?.controls ?? 'Carousel controls')
@@ -94,8 +119,8 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
       viewport.querySelector(':scope > .carousel')?.append(group)
     }
     instance.on('slide:change', syncSelection); instance.on('resize', syncSelection)
-    instance.on('autoplay:state', state => { playing = state.active; renderCaption() })
-    instance.on('autoscroll:state', state => { playing = state.active; renderCaption(); syncControls() })
+    instance.on('autoplay:state', state => { if (!disposed && engine === instance) { playing = state.active; renderCaption() } })
+    instance.on('autoscroll:state', state => { if (!disposed && engine === instance) { playing = state.active; renderCaption(); syncControls() } })
     syncSelection()
   }
 
@@ -120,6 +145,6 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     next() { engine?.next() },
     previous() { engine?.prev() },
     select(id) { const i = props.items.findIndex(item => item.id === id); if (i >= 0) engine?.goTo(i) },
-    destroy() { if (disposed) return; disposed = true; clear(); root.remove() },
+    destroy() { if (disposed) return; disposed = true; try { clear() } finally { root.remove() } },
   }
 }
