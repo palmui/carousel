@@ -6,7 +6,7 @@ Image carousel for native DOM applications, with responsive slide layouts, trans
 
 Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of tokens, styles and carousel; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records the pinned dependency set and packaging order. Install the matching archives in the consumer application.
 
-Install `@shelamkoff/carousel` 1.0.0; the retained compatible engine archive is `vendor/carousel-ee56680-expand-loop.tgz`.
+Install `@shelamkoff/carousel@^2.0.0` from npm. The component is tested against 2.0.0; the engine is a peer dependency.
 
 ```ts
 import '@palmui/tokens/palm.css';
