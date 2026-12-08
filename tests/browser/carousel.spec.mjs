@@ -41,6 +41,7 @@ test('continuous playback uses accessible SVG controls and cleans old engine on 
 })
 
 test('decorative and identical updates retain the live continuous engine and playback intent',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'})
  await page.goto('/tests/browser/fixture.html')
  const root=page.locator('.palm-ui-carousel')
  await expect(root).toBeVisible()
