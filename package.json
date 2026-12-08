@@ -35,7 +35,7 @@
   "peerDependencies": {
     "@palmui/tokens": "^0.1.0",
     "@palmui/styles": "^0.1.0",
-    "@shelamkoff/carousel": "1.0.0"
+    "@shelamkoff/carousel": "^2.0.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -48,6 +48,6 @@
     "typescript": "5.9.3",
     "vite": "8.3.6",
     "@playwright/test": "1.65.0",
-    "@shelamkoff/carousel": "file:vendor/carousel-ee56680-expand-loop.tgz"
+    "@shelamkoff/carousel": "2.0.0"
   }
 }
