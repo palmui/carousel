@@ -51,14 +51,20 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
   let selectedId: string | undefined
   let disposed = false
   let playing = false
+  let lifecycleRevision = 0
   let updateContinuous:((options:ReturnType<typeof carouselOptions>['continuous'])=>void)|undefined
 
   const clear = () => {
+    const ticket = ++lifecycleRevision
     const previous = engine
     engine = undefined
     updateContinuous = undefined
+    playing = false
+    // Removing a focused control can synchronously trigger application code.
+    // Do not clear the subtree owned by a newer update in that callback.
     try { previous?.destroy() }
-    finally { viewport.replaceChildren(); playing = false }
+    finally { if (ticket === lifecycleRevision) viewport.replaceChildren() }
+    return ticket
   }
   const captionLines = new Map<'title'|'description', HTMLParagraphElement>()
   function renderCaption() {
@@ -98,7 +104,8 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     root.hidden = !props.items.length
   }
   function build() {
-    clear()
+    const ticket = clear()
+    if (disposed || ticket !== lifecycleRevision) return
     const o = carouselOptions(props)
     renderRoot(o)
     if (!props.items.length) { selectedId = undefined; renderCaption(); return }
@@ -117,11 +124,13 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
     const pause = { pauseOnHover: props.pauseOnHover ?? true, pauseOnFocus: props.pauseOnFocus ?? true, pauseOnInteraction: props.pauseOnInteraction ?? false }
     const continuous = props.autoplay && many && props.autoplayMode === 'continuous' ? createAutoScroll({ ...o.continuous, ...pause }) : undefined
     const player = props.autoplay && many && !continuous ? createAutoplay({ interval: o.interval, ...pause }) : undefined
-    if (continuous) { plugins.push(continuous); updateContinuous=options=>continuous.update(options) }
+    if (continuous) plugins.push(continuous)
     if (player) plugins.push(player)
     if (!continuous) plugins.push(createControls(o.controls))
     const instance = new Engine(viewport, slides, { ...o.engine, startIndex, plugins })
+    if (disposed || ticket !== lifecycleRevision) { instance.destroy(); return }
     engine = instance
+    updateContinuous = continuous ? options=>continuous.update(options) : undefined
     if (player && reduced) player.stop()
     let playButton: HTMLButtonElement | undefined
     let counter: HTMLSpanElement | undefined
