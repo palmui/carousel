@@ -122,3 +122,59 @@ for(const mode of ['document','open','closed']){
   expect(result).toEqual({before:true,recovered:true,selected:'b',untouched:true,clean:true})
  })
 }
+
+
+test('slide factory preserves literal metadata, image accessibility and loading hints',async({page})=>{
+ await page.goto('/tests/browser/fixture.html')
+ const result=await page.evaluate(async()=>{
+  const {createCarouselSlide}=await import('/dist/index.js')
+  const item=Object.freeze({...window.items[0],alt:'Accessible image',title:'<b>Title</b>',description:'<i>Description</i>',tag:'<em>Tag</em>',badge:'<strong>Badge</strong>'})
+  const read=(eager,expand)=>{
+   const frame=createCarouselSlide(document,item,eager,expand)
+   const image=frame.querySelector('img')
+   const caption=frame.querySelector('.carousel__expand-caption')
+   return {
+    alt:image.alt,source:image.getAttribute('src'),loading:image.loading,decoding:image.decoding,draggable:image.draggable,
+    expandCard:frame.classList.contains('carousel__expand-card'),expandImage:image.classList.contains('carousel__expand-image'),
+    caption:caption&&{hidden:caption.getAttribute('aria-hidden'),text:[...caption.children].map(node=>node.textContent)},
+    badges:[...frame.querySelectorAll('.palm-ui-carousel__badge')].map(node=>node.textContent),
+    nestedMarkup:frame.querySelectorAll('b,i,em,strong').length,
+   }
+  }
+  const expanded=read(true,true),standard=read(false,false)
+  const bare=createCarouselSlide(document,{id:'bare',src:item.src,alt:''},false,true)
+  const partial=createCarouselSlide(document,{id:'partial',src:item.src,alt:'',description:'Only description'},false,true)
+  return {expanded,standard,source:item.src,bare:bare.children.length,partial:[...partial.querySelectorAll('.carousel__expand-caption p')].map(node=>node.textContent)}
+ })
+ const common={alt:'Accessible image',source:result.source,decoding:'async',draggable:false,badges:['<em>Tag</em>','<strong>Badge</strong>'],nestedMarkup:0}
+ expect(result.expanded).toEqual({...common,loading:'eager',expandCard:true,expandImage:true,caption:{hidden:'true',text:['<b>Title</b>','<i>Description</i>']}})
+ expect(result.standard).toEqual({...common,loading:'lazy',expandCard:false,expandImage:false,caption:null})
+ expect(result.bare).toBe(1)
+ expect(result.partial).toEqual(['Only description'])
+})
+
+test('expanded carousel updates its accessible caption and retains the selected item when switching layouts',async({page})=>{
+ await page.goto('/tests/browser/fixture.html')
+ await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
+ await page.evaluate(()=>{
+  window.expandedItems=window.items.map((item,index)=>({...item,description:'Description '+index,tag:'Tag '+index,badge:'Badge '+index}))
+  window.binding.update({items:window.expandedItems,layout:'expand',transitionDuration:0})
+ })
+ const root=page.locator('.palm-ui-carousel'),caption=root.locator('.palm-ui-carousel__caption')
+ await expect(caption).toHaveClass(/palm-ui-carousel__caption--visually-hidden/)
+ await expect(caption).toHaveAttribute('aria-live','polite')
+ const slide=root.locator('.carousel__expand-card').filter({has:page.getByRole('img',{name:'A',exact:true})})
+ await expect(slide.locator('.carousel__expand-caption')).toHaveAttribute('aria-hidden','true')
+ await expect(slide.locator('.carousel__expand-title')).toHaveText('Alpha')
+ await expect(slide.locator('.carousel__expand-meta')).toHaveText('Description 0')
+ await expect(slide.locator('.palm-ui-carousel__badge--tag')).toHaveText('Tag 0')
+ await expect(slide.locator('.palm-ui-carousel__badge--badge')).toHaveText('Badge 0')
+ await page.evaluate(()=>window.binding.select('b'))
+ await expect(caption.locator('.palm-ui-carousel__title')).toHaveText('Beta')
+ await expect(caption.locator('.palm-ui-carousel__description')).toHaveText('Description 1')
+ await page.evaluate(()=>window.binding.update({items:[...window.expandedItems].reverse(),layout:'standard',transitionDuration:0}))
+ await expect(caption).not.toHaveClass(/palm-ui-carousel__caption--visually-hidden/)
+ await expect(caption.locator('.palm-ui-carousel__title')).toHaveText('Beta')
+ await expect(root.locator('.carousel__expand-caption')).toHaveCount(0)
+ expect(await page.evaluate(()=>window.binding.selectedId)).toBe('b')
+})
