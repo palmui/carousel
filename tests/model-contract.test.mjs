@@ -62,3 +62,37 @@ test('carousel preserves valid continuous speed and direction and normalizes int
   assert.equal(carouselOptions({ items, interval: NaN }).interval, 7000)
   assert.deepEqual(carouselOptions({ items, scrollSpeed: 0 }).continuous, { speed: 40, direction: 'forward' })
 })
+
+test('visible-slide normalization respects each available count and every layout boundary',()=>{
+  const sizes=[0,1,2,3,7]
+  for(const size of sizes){
+    const available=Object.freeze(Array.from({length:size},(_,i)=>Object.freeze({id:String(i),src:'photo.jpg',alt:String(i)})))
+    for(const [requested,base] of [[undefined,1],[NaN,1],[0,1],[1,1],[1.5,1.5],[2,2],[6,6],[100,100]]){
+      const limit=Math.max(1,size)
+      const normal=Math.min(base,limit)
+      const withPeek=Number.isInteger(normal)&&normal<limit?normal+.12:normal
+      assert.equal(carouselOptions({items:available,slidesPerView:requested,peek:false}).engine.slidesPerView,normal)
+      assert.equal(carouselOptions({items:available,slidesPerView:requested,peek:true}).engine.slidesPerView,withPeek)
+      assert.equal(carouselOptions({items:available,slidesPerView:requested,peek:true,layout:'expand'}).engine.slidesPerView,1)
+    }
+  }
+})
+test('numeric properties use their own defaults and independent inclusive minima',()=>{
+  const inputs=[
+    ['gap',12,0],['transitionDuration',400,0],['expandPeek',32,0],
+    ['expandVisible',2.5,1],['expandRatio',2.5,1],['viewportHeight',400,1],
+  ]
+  for(const [key,fallback,min] of inputs){
+    for(const invalid of [NaN,Infinity,-Infinity,min-.25]){
+      const normalized=carouselOptions({items,orientation:'vertical',[key]:invalid})
+      assert.equal(normalized.engine[key],fallback,key+' '+invalid)
+    }
+    for(const value of [min,min+.5,42]){
+      assert.equal(carouselOptions({items,orientation:'vertical',[key]:value}).engine[key],value,key)
+    }
+  }
+  for(const value of [NaN,Infinity,-Infinity,-1,0])assert.equal(carouselOptions({items,interval:value}).interval,7000)
+  for(const [value,expected] of [[.49,1],[.5,1],[1.49,1],[1.5,2],[2147483646.6,2147483647],[Number.MAX_VALUE,2147483647]]){
+    assert.equal(carouselOptions({items,interval:value}).interval,expected)
+  }
+})
