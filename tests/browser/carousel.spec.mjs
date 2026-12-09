@@ -1,13 +1,35 @@
 import {test,expect} from './coverage-fixture.mjs'
 test('mount, selection, update and destroy',async({page})=>{
  await page.goto('/tests/browser/fixture.html')
- await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
- await page.evaluate(()=>window.binding.select('b'))
- await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Beta')
- await page.evaluate(()=>window.binding.update({items:[...window.items].reverse(),transitionDuration:0}))
- await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Beta')
- await page.evaluate(()=>window.binding.destroy())
- await expect(page.locator('.palm-ui-carousel')).toHaveCount(0)
+ const root=page.locator('.palm-ui-carousel'),title=root.locator('.palm-ui-carousel__title')
+ const selected=()=>page.evaluate(()=>window.binding.selectedId??null)
+ await expect(title).toHaveText('Alpha')
+ expect(await selected()).toBe('a')
+ const original=await root.elementHandle()
+ try{
+  const image=root.getByRole('img',{name:'A',exact:true})
+  expect(await image.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight]})).toEqual([100,100])
+  await page.evaluate(()=>window.binding.select('missing'))
+  expect(await selected()).toBe('a')
+  await page.evaluate(()=>window.binding.select('b'))
+  await expect(title).toHaveText('Beta');expect(await selected()).toBe('b')
+  await page.evaluate(()=>window.binding.update({items:[...window.items].reverse(),transitionDuration:0}))
+  await expect(title).toHaveText('Beta');expect(await selected()).toBe('b')
+  expect(await root.evaluate((el,node)=>el===node,original)).toBe(true)
+  await page.evaluate(()=>window.binding.next())
+  await expect(title).toHaveText('Alpha');expect(await selected()).toBe('a')
+  await page.evaluate(()=>window.binding.previous())
+  await expect(title).toHaveText('Beta');expect(await selected()).toBe('b')
+  await page.evaluate(()=>window.binding.update({items:[window.items[0]],transitionDuration:0}))
+  await expect(title).toHaveText('Alpha');expect(await selected()).toBe('a')
+  await page.evaluate(()=>window.binding.update({items:[],transitionDuration:0}))
+  await expect(root).toBeHidden();expect(await selected()).toBeNull()
+  await page.evaluate(()=>window.binding.update({items:window.items,transitionDuration:0}))
+  await expect(title).toHaveText('Alpha');expect(await selected()).toBe('a')
+  await page.evaluate(()=>{window.binding.destroy();window.binding.destroy()})
+  await expect(root).toHaveCount(0)
+  expect(await original.evaluate(node=>node.isConnected)).toBe(false)
+ }finally{await original.dispose()}
 })
 
 test('continuous playback uses accessible SVG controls and cleans old engine on updates',async({page})=>{
@@ -50,12 +72,17 @@ test('decorative and identical updates retain the live continuous engine and pla
  await expect(button).toBeEnabled()
  await button.click()
  await expect(button).toHaveAttribute('aria-label','Play continuous scrolling')
- await button.evaluate(node=>node.dataset.identity='retained')
- await page.evaluate(()=>window.binding.update({items:window.items.map(item=>({...item})),autoplay:true,autoplayMode:'continuous',counter:true,transitionDuration:0,arrowPosition:'outside',scrollSpeed:65}))
- await expect(root).toHaveAttribute('data-arrow-position','outside')
- await expect(button).toHaveAttribute('data-identity','retained')
- await expect(button).toHaveAttribute('aria-label','Play continuous scrolling')
- await expect(button).toBeFocused()
+ const original=await button.elementHandle()
+ try{
+  await page.evaluate(()=>window.binding.update({items:window.items.map(item=>({...item})),autoplay:true,autoplayMode:'continuous',counter:true,transitionDuration:0,arrowPosition:'outside',scrollSpeed:65}))
+  await expect(root).toHaveAttribute('data-arrow-position','outside')
+  expect(await button.evaluate((node,initial)=>node===initial,original)).toBe(true)
+  await expect(button).toHaveAttribute('aria-label','Play continuous scrolling')
+  await expect(button).toBeFocused()
+  await button.click()
+  await expect(button).toHaveAttribute('aria-label','Pause continuous scrolling')
+  expect(await button.evaluate((node,initial)=>node===initial,original)).toBe(true)
+ }finally{await original.dispose()}
 })
 
 test('playback changes preserve caption nodes and update live-region mode',async({page})=>{
@@ -67,13 +94,15 @@ test('playback changes preserve caption nodes and update live-region mode',async
  const button=root.locator('.carousel__play-pause')
  await expect(button).toBeEnabled()
  await expect(caption).toHaveAttribute('aria-live','off')
- await title.evaluate(node=>node.dataset.identity='retained')
- await button.click()
- await expect(caption).toHaveAttribute('aria-live','polite')
- await expect(title).toHaveAttribute('data-identity','retained')
- await button.click()
- await expect(caption).toHaveAttribute('aria-live','off')
- await expect(title).toHaveAttribute('data-identity','retained')
+ const original=await title.elementHandle()
+ try{
+  await button.click()
+  await expect(caption).toHaveAttribute('aria-live','polite')
+  expect(await title.evaluate((node,initial)=>node===initial,original)).toBe(true)
+  await button.click()
+  await expect(caption).toHaveAttribute('aria-live','off')
+  expect(await title.evaluate((node,initial)=>node===initial,original)).toBe(true)
+ }finally{await original.dispose()}
  await page.evaluate(()=>window.binding.update({items:[{...window.items[0],title:undefined,description:'Description only'}],transitionDuration:0}))
  await expect(caption.locator('.palm-ui-carousel__title')).toHaveCount(0)
  await expect(caption.locator('.palm-ui-carousel__description')).toHaveText('Description only')
@@ -177,4 +206,23 @@ test('expanded carousel updates its accessible caption and retains the selected 
  await expect(caption.locator('.palm-ui-carousel__title')).toHaveText('Beta')
  await expect(root.locator('.carousel__expand-caption')).toHaveCount(0)
  expect(await page.evaluate(()=>window.binding.selectedId)).toBe('b')
+})
+
+test('duplicate item updates are rejected before replacing the current carousel or changing its selection',async({page})=>{
+ await page.goto('/tests/browser/fixture.html')
+ await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
+ const result=await page.evaluate(()=>{
+  const {binding,items}=window
+  binding.select('b')
+  const root=document.querySelector('.palm-ui-carousel'),markup=root.outerHTML,nodes=[...root.querySelectorAll('img,button')]
+  let error
+  try{binding.update({items:[items[0],{...items[0],title:'Duplicate'}],indicator:'none'})}catch(cause){error=cause.message}
+  const current=[...root.querySelectorAll('img,button')]
+  return {error,selected:binding.selectedId,sameRoot:document.querySelector('.palm-ui-carousel')===root,sameMarkup:root.outerHTML===markup,
+   retained:current.length===nodes.length&&current.every((node,i)=>node===nodes[i])}
+ })
+ expect(result).toEqual({error:'Duplicate carousel item ID: a',selected:'b',sameRoot:true,sameMarkup:true,retained:true})
+ await page.evaluate(()=>window.binding.select('a'))
+ await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
+ expect(await page.evaluate(()=>window.binding.selectedId)).toBe('a')
 })
