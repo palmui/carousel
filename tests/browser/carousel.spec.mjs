@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect} from './coverage-fixture.mjs'
 test('mount, selection, update and destroy',async({page})=>{
  await page.goto('/tests/browser/fixture.html')
  await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
