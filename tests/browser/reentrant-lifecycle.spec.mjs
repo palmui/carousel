@@ -28,12 +28,13 @@ for(const mode of ['document','open','closed']){
         const binding=mountCarousel(host,props)
         const root=host.querySelector('.palm-ui-carousel')
         const oldEngine=root.querySelector('.carousel')
-        const oldControl=root.querySelector('button:not(:disabled)')
+        const oldControl=root.querySelector('.carousel__arrow--next')
         let calls=0,latest
         try{
-          if(!oldControl)throw Error('Missing carousel focus target')
+          if(!oldControl||oldControl.matches(':disabled')||!oldControl.getClientRects().length)throw Error('Expected visible, enabled next arrow')
           oldControl.focus()
           const focused=host.getRootNode().activeElement===oldControl
+          if(!focused)throw Error('Initial carousel focus was not established')
           // The browser dispatches blur while the old engine's focused
           // control is being removed. Application code may reenter the API.
           oldControl.addEventListener('blur',()=>{
