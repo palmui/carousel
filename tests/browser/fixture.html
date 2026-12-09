@@ -2,7 +2,7 @@
 import '@palmui/tokens/palm.css'
 import '@palmui/styles/index.css'
 import '../../styles/index.css'
-import {mountCarousel} from '../../src/index.ts'
+import {mountCarousel} from '../../dist/index.js'
 const items=[{id:'a',src:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/%3E',alt:'A',title:'Alpha'},{id:'b',src:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/%3E',alt:'B',title:'Beta'}]
 window.items=items;window.binding=mountCarousel(document.querySelector('#host'),{items,arrows:'always',transitionDuration:0})
 </script></body></html>

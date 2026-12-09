@@ -86,7 +86,7 @@ for(const mode of ['document','open','closed']){
   await page.goto('/tests/browser/fixture.html')
   await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
   const result=await page.evaluate(async mode=>{
-   const {mountCarousel}=await import('/src/index.ts')
+   const {mountCarousel}=await import('/dist/index.js')
    const outer=document.createElement('div')
    outer.style.cssText='display:block;width:600px'
    document.body.append(outer)
