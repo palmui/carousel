@@ -207,7 +207,9 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
       const currentFocus = doc.activeElement
       const lost = !currentFocus || currentFocus === doc.body || currentFocus === doc.documentElement
       if (focused && lost && root.isConnected && !root.hidden) {
-        const focusable = root.querySelector<HTMLElement>('button:not(:disabled), [tabindex="0"]')
+        const focusable = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')]
+          .find(candidate => candidate.getClientRects().length && !candidate.closest('[inert]') &&
+            candidate.ownerDocument.defaultView?.getComputedStyle(candidate).visibility === 'visible')
         focusable?.focus({ preventScroll: true })
       }
     },
