@@ -80,3 +80,45 @@ test('playback changes preserve caption nodes and update live-region mode',async
  await page.evaluate(()=>window.binding.update({items:[{...window.items[0],description:'Description only'}],transitionDuration:0}))
  expect(await caption.locator('p').allTextContents()).toEqual(['Alpha','Description only'])
 })
+
+for(const mode of ['document','open','closed']){
+ test('rebuilding carousel restores only lost owned focus in '+mode,async({page})=>{
+  await page.goto('/tests/browser/fixture.html')
+  await expect(page.locator('.palm-ui-carousel__title')).toHaveText('Alpha')
+  const result=await page.evaluate(async mode=>{
+   const {mountCarousel}=await import('/src/index.ts')
+   const outer=document.createElement('div')
+   outer.style.cssText='display:block;width:600px'
+   document.body.append(outer)
+   let tree=outer
+   if(mode!=='document'){
+    const inner=document.createElement('div')
+    outer.attachShadow({mode:'closed'}).append(inner)
+    tree=inner.attachShadow({mode})
+    for(const style of document.head.querySelectorAll('style'))tree.append(style.cloneNode(true))
+   }
+   const host=document.createElement('div'),sibling=document.createElement('button')
+   sibling.textContent='Other control';tree.append(host,sibling)
+   const items=window.items
+   const props={items,arrows:'always',transitionDuration:0}
+   const binding=mountCarousel(host,props)
+   const active=()=>host.getRootNode().activeElement
+   try{
+    binding.select('b')
+    const oldControl=host.querySelector('button:not(:disabled),[tabindex="0"]')
+    if(!oldControl)throw Error('Missing carousel focus target')
+    oldControl.focus()
+    const before=active()===oldControl
+    binding.update({...props,items:items.map(item=>({...item,title:item.title+' changed'}))})
+    const recovered=host.contains(active())&&active()!==oldControl&&!oldControl.isConnected
+    const selected=binding.selectedId
+    sibling.focus()
+    binding.update(props)
+    const untouched=active()===sibling
+    binding.destroy()
+    return {before,recovered,selected,untouched,clean:host.childElementCount===0}
+   }finally{binding.destroy();outer.remove()}
+  },mode)
+  expect(result).toEqual({before:true,recovered:true,selected:'b',untouched:true,clean:true})
+ })
+}

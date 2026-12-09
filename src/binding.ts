@@ -190,10 +190,14 @@ export function mountCarousel(host: HTMLElement, initial: CarouselProps): Carous
         }catch(error){props=previous;throw error}
         return
       }
-      const focused = root.contains(doc.activeElement)
+      // Document.activeElement is retargeted to the enclosing shadow host.
+      const tree = root.getRootNode() as Document | ShadowRoot
+      const focused = root.contains(tree.activeElement)
       props = current
       build()
-      if (focused && !root.hidden) {
+      const currentFocus = doc.activeElement
+      const lost = !currentFocus || currentFocus === doc.body || currentFocus === doc.documentElement
+      if (focused && lost && root.isConnected && !root.hidden) {
         const focusable = root.querySelector<HTMLElement>('button:not(:disabled), [tabindex="0"]')
         focusable?.focus({ preventScroll: true })
       }
