@@ -31,7 +31,8 @@ jobs:
           npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz"
       - name: Verify published engine version
         run: node --input-type=module -e 'import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; assert.equal(JSON.parse(readFileSync("node_modules/@shelamkoff/carousel/package.json", "utf8")).version, "2.0.0")'
-      - run: npm test
+      - name: Run unit tests and report compiled module coverage
+        run: npm run test:coverage
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm pack --pack-destination "$RUNNER_TEMP"
